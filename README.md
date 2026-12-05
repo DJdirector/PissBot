@@ -1,5 +1,8 @@
-# PissBot
- 
+<div align="center">
+<img width="129" height="135" alt="IMG_0523" src="https://github.com/user-attachments/assets/20794312-099e-464a-876e-ecbfb8d3c681" />
+<h1 align="center">PissBot</h1>
+</div>
+
 A modular Discord bot written in C++ ([D++](https://github.com/brainboxdotcc/DPP) and SQLite). Each server turns on only the features it wants, and the bot registers slash commands only for those features.
  
 ![CI](https://github.com/DJdirector/PissBot/actions/workflows/ci.yml/badge.svg)
@@ -15,6 +18,7 @@ A modular Discord bot written in C++ ([D++](https://github.com/brainboxdotcc/DPP
 | Moderation | Warn, timeout, kick, ban, purge, mod log |
 | Welcome and autorole | Greetings, goodbyes, role on join |
 | Role menus | Self-assign roles with buttons |
+| Sticky | Messages kept at the bottom of a channel, reposted when the chat goes quiet |
 | Misc | Anonymous bot messages, reaction bothering, fake bans (for mods) |
 | Casino | Slots, roulette and blackjack with piss tokens, react-to-join role, live leaderboard |
  
@@ -33,11 +37,11 @@ export BOT_TOKEN="your-token"    # or: cp .env.example .env, fill it in, then: s
 ./build/pissbot
 ```
  
-Run it from the same folder every time: data lives in `bot_data.db` in the working directory. In the Discord Developer Portal, enable the **Message Content** and **Server Members** intents. See [Getting Started](https://github.com/DJdirector/PissBot/wiki/Getting-Started) for the full walkthrough.
+Run it from the same folder every time: data lives in `bot_data.db` in the working directory. In the Discord Developer Portal, enable the **Message Content** and **Server Members** intents. See [Getting Started](docs/wiki/Getting-Started.md) for the full walkthrough.
  
 ## Documentation
  
-The wiki pages are in [`docs/wiki`](https://github.com/DJdirector/PissBot/wiki). Start with [Home](https://github.com/DJdirector/PissBot/wiki/Home).
+The wiki pages are in [`docs/wiki`](docs/wiki). Start with [Home](docs/wiki/Home.md).
  
 ## Tests
  
@@ -46,17 +50,15 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
  
-Tests labelled `unit` (template engine, database, answer matching, casino rules, misc helpers) do not need D++ and build in seconds:
+Tests labelled `unit` (template engine, database, answer matching, casino rules, misc helpers, sticky timing) do not need D++ and build in seconds:
  
 ```bash
-cmake --build build --target template_test database_test answers_test casino_test misc_test
+cmake --build build --target template_test database_test answers_test casino_test misc_test sticky_test
 ctest --test-dir build -L unit
 ```
  
-CI runs both on every push and pull request. See [Architecture](https://github.com/DJdirector/PissBot/wiki/Architecture).
+CI runs both on every push and pull request. See [Architecture](docs/wiki/Architecture.md).
  
 ## Contributing
  
-Never commit `.env` or `bot_data.db`; both are in `.gitignore`. To add a feature, create a module in `src/modules/` (a worked example is in [Architecture](https://github.com/DJdirector/PissBot/wiki/Architecture)).
- 
-
+Never commit `.env` or `bot_data.db`; both are in `.gitignore`. To add a feature, create a module in `src/modules/` (a worked example is in [Architecture](docs/wiki/Architecture.md)).
