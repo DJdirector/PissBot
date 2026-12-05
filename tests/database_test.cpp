@@ -109,6 +109,43 @@ int main() {
       CHECK(db.get_all_youtube_subscriptions().size() == 2);
     }
 
+    // ---- stickies ----
+    {
+      Sticky a;
+      a.guild_id = 1;
+      a.channel_id = 700;
+      a.content = "Rules: be nice";
+      a.title = "Rules";
+      a.use_embed = true;
+      a.delay_s = 20;
+      a.max_messages = 7;
+      CHECK(db.sticky_set(a));
+      Sticky got;
+      CHECK(db.sticky_get(700, got));
+      CHECK(got.guild_id == 1 && got.content == "Rules: be nice" &&
+            got.title == "Rules" && got.use_embed && got.delay_s == 20 &&
+            got.max_messages == 7 && got.last_message_id == 0);
+      CHECK(!db.sticky_get(701, got));
+      CHECK(db.sticky_set_last_message(700, 123456789012345678ULL));
+      CHECK(db.sticky_get(700, got) &&
+            got.last_message_id == 123456789012345678ULL);
+      a.content = "New rules";
+      a.use_embed = false; // replaces, same channel
+      a.last_message_id = got.last_message_id;
+      CHECK(db.sticky_set(a) && db.sticky_get(700, got));
+      CHECK(got.content == "New rules" && !got.use_embed &&
+            got.last_message_id == 123456789012345678ULL);
+      Sticky b = a;
+      b.channel_id = 701;
+      b.guild_id = 2;
+      CHECK(db.sticky_set(b));
+      CHECK(db.sticky_count(1) == 1 && db.sticky_count(2) == 1);
+      CHECK(db.sticky_list(1).size() == 1 && db.sticky_list(0).size() == 2);
+      CHECK(!db.sticky_set_last_message(999, 5)); // no such sticky
+      CHECK(db.sticky_remove(700) && !db.sticky_remove(700));
+      CHECK(db.sticky_count(1) == 0 && db.sticky_list(0).size() == 1);
+    }
+
     // ---- bothering ----
     CHECK(db.bother_emoji(1, 60, 100).empty());
     CHECK(db.bother_set(1, 60, "💩", 1000));

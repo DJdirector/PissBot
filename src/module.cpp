@@ -12,6 +12,7 @@ const std::vector<std::unique_ptr<Module>> &all_modules() {
     v.push_back(make_roles_module());
     v.push_back(make_casino_module());
     v.push_back(make_misc_module());
+    v.push_back(make_sticky_module());
     return v;
   }();
   return modules;

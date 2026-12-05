@@ -70,6 +70,18 @@ bool Database::init() {
       "PRIMARY KEY (guild_id, user_id)"
       ");";
 
+  std::string create_stickies =
+      "CREATE TABLE IF NOT EXISTS stickies ("
+      "channel_id INTEGER PRIMARY KEY, "
+      "guild_id INTEGER NOT NULL, "
+      "content TEXT NOT NULL, "
+      "title TEXT NOT NULL DEFAULT '', "
+      "use_embed INTEGER NOT NULL DEFAULT 0, "
+      "delay_s INTEGER NOT NULL DEFAULT 10, "
+      "max_messages INTEGER NOT NULL DEFAULT 10, "
+      "last_message_id INTEGER NOT NULL DEFAULT 0"
+      ");";
+
   std::string create_bothers =
       "CREATE TABLE IF NOT EXISTS bothers ("
       "guild_id INTEGER NOT NULL, "
@@ -150,6 +162,7 @@ bool Database::init() {
       !execute_query(create_casino_members) ||
       !execute_query(create_timeout_roles) ||
       !execute_query(create_bothers) ||
+      !execute_query(create_stickies) ||
       !execute_query(create_level_roles) ||
       !execute_query(create_custom_cmds) || !execute_query(create_perms) ||
       !execute_query(create_answers) || !execute_query(create_modules) ||
@@ -795,6 +808,122 @@ int Database::token_rank(uint64_t guild_id, uint64_t user_id) {
   }
   sqlite3_finalize(stmt);
   return rank;
+}
+
+namespace {
+const char *kStickyColumns =
+    "guild_id, channel_id, content, title, use_embed, delay_s, max_messages, "
+    "last_message_id";
+
+Sticky read_sticky(sqlite3_stmt *stmt) {
+  auto text = [&](int col) {
+    const unsigned char *t = sqlite3_column_text(stmt, col);
+    return t ? std::string(reinterpret_cast<const char *>(t)) : std::string();
+  };
+  Sticky s;
+  s.guild_id = static_cast<uint64_t>(sqlite3_column_int64(stmt, 0));
+  s.channel_id = static_cast<uint64_t>(sqlite3_column_int64(stmt, 1));
+  s.content = text(2);
+  s.title = text(3);
+  s.use_embed = sqlite3_column_int(stmt, 4) != 0;
+  s.delay_s = sqlite3_column_int(stmt, 5);
+  s.max_messages = sqlite3_column_int(stmt, 6);
+  s.last_message_id = static_cast<uint64_t>(sqlite3_column_int64(stmt, 7));
+  return s;
+}
+} // namespace
+
+bool Database::sticky_set(const Sticky &s) {
+  sqlite3_stmt *stmt = nullptr;
+  const char *sql =
+      "INSERT INTO stickies (channel_id, guild_id, content, title, use_embed, "
+      "delay_s, max_messages, last_message_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+      "ON CONFLICT(channel_id) DO UPDATE SET guild_id = excluded.guild_id, "
+      "content = excluded.content, title = excluded.title, "
+      "use_embed = excluded.use_embed, delay_s = excluded.delay_s, "
+      "max_messages = excluded.max_messages, "
+      "last_message_id = excluded.last_message_id;";
+  if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+    return false;
+  sqlite3_bind_int64(stmt, 1, static_cast<sqlite3_int64>(s.channel_id));
+  sqlite3_bind_int64(stmt, 2, static_cast<sqlite3_int64>(s.guild_id));
+  sqlite3_bind_text(stmt, 3, s.content.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 4, s.title.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 5, s.use_embed ? 1 : 0);
+  sqlite3_bind_int(stmt, 6, s.delay_s);
+  sqlite3_bind_int(stmt, 7, s.max_messages);
+  sqlite3_bind_int64(stmt, 8, static_cast<sqlite3_int64>(s.last_message_id));
+  bool ok = sqlite3_step(stmt) == SQLITE_DONE;
+  sqlite3_finalize(stmt);
+  return ok;
+}
+
+bool Database::sticky_get(uint64_t channel_id, Sticky &out) {
+  bool found = false;
+  sqlite3_stmt *stmt = nullptr;
+  std::string sql =
+      std::string("SELECT ") + kStickyColumns + " FROM stickies WHERE channel_id = ?;";
+  if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, nullptr) == SQLITE_OK) {
+    sqlite3_bind_int64(stmt, 1, static_cast<sqlite3_int64>(channel_id));
+    if (sqlite3_step(stmt) == SQLITE_ROW) {
+      out = read_sticky(stmt);
+      found = true;
+    }
+  }
+  sqlite3_finalize(stmt);
+  return found;
+}
+
+bool Database::sticky_remove(uint64_t channel_id) {
+  sqlite3_stmt *stmt = nullptr;
+  const char *sql = "DELETE FROM stickies WHERE channel_id = ?;";
+  if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+    return false;
+  sqlite3_bind_int64(stmt, 1, static_cast<sqlite3_int64>(channel_id));
+  bool ok = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) > 0;
+  sqlite3_finalize(stmt);
+  return ok;
+}
+
+bool Database::sticky_set_last_message(uint64_t channel_id, uint64_t message_id) {
+  sqlite3_stmt *stmt = nullptr;
+  const char *sql = "UPDATE stickies SET last_message_id = ? WHERE channel_id = ?;";
+  if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+    return false;
+  sqlite3_bind_int64(stmt, 1, static_cast<sqlite3_int64>(message_id));
+  sqlite3_bind_int64(stmt, 2, static_cast<sqlite3_int64>(channel_id));
+  bool ok = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) > 0;
+  sqlite3_finalize(stmt);
+  return ok;
+}
+
+int Database::sticky_count(uint64_t guild_id) {
+  int n = 0;
+  sqlite3_stmt *stmt = nullptr;
+  const char *sql = "SELECT COUNT(*) FROM stickies WHERE guild_id = ?;";
+  if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) == SQLITE_OK) {
+    sqlite3_bind_int64(stmt, 1, static_cast<sqlite3_int64>(guild_id));
+    if (sqlite3_step(stmt) == SQLITE_ROW)
+      n = sqlite3_column_int(stmt, 0);
+  }
+  sqlite3_finalize(stmt);
+  return n;
+}
+
+std::vector<Sticky> Database::sticky_list(uint64_t guild_id) {
+  std::vector<Sticky> out;
+  sqlite3_stmt *stmt = nullptr;
+  std::string sql = std::string("SELECT ") + kStickyColumns +
+                    " FROM stickies WHERE (? = 0 OR guild_id = ?) "
+                    "ORDER BY channel_id;";
+  if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, nullptr) == SQLITE_OK) {
+    sqlite3_bind_int64(stmt, 1, static_cast<sqlite3_int64>(guild_id));
+    sqlite3_bind_int64(stmt, 2, static_cast<sqlite3_int64>(guild_id));
+    while (sqlite3_step(stmt) == SQLITE_ROW)
+      out.push_back(read_sticky(stmt));
+  }
+  sqlite3_finalize(stmt);
+  return out;
 }
 
 bool Database::bother_set(uint64_t guild_id, uint64_t user_id,

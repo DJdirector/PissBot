@@ -8,6 +8,18 @@
 #include <utility>
 #include <vector>
 
+// A sticky message: the bot keeps it as the newest message in its channel.
+struct Sticky {
+  uint64_t guild_id = 0;
+  uint64_t channel_id = 0;
+  std::string content;
+  std::string title; // embeds only
+  bool use_embed = false;
+  int delay_s = 10;             // repost after this many quiet seconds...
+  int max_messages = 10;        // ...or after this many messages
+  uint64_t last_message_id = 0; // the copy currently in the channel
+};
+
 struct YouTubeSub {
   uint64_t guild_id;
   std::string yt_channel_id;
@@ -103,6 +115,15 @@ public:
                                                       int limit = 10);
   // 1 = richest. 0 when the user has no tokens.
   int token_rank(uint64_t guild_id, uint64_t user_id);
+
+  // Sticky messages: one per channel, kept at the bottom of the channel
+  bool sticky_set(const Sticky &sticky); // adds or replaces
+  bool sticky_get(uint64_t channel_id, Sticky &out);
+  bool sticky_remove(uint64_t channel_id);
+  bool sticky_set_last_message(uint64_t channel_id, uint64_t message_id);
+  int sticky_count(uint64_t guild_id);
+  // One guild's stickies, or every guild's when guild_id is 0.
+  std::vector<Sticky> sticky_list(uint64_t guild_id);
 
   // Members the bot is "bothering" with a reaction on every message they send
   bool bother_set(uint64_t guild_id, uint64_t user_id, const std::string &emoji,
