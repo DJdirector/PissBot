@@ -47,6 +47,7 @@ add_library(pissbot_util STATIC
     src/answers.cpp
     src/casino.cpp
     src/misc.cpp
+    src/sticky.cpp
 )
 target_include_directories(pissbot_util PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 # Use the variables rather than an imported target: CMake's own module names

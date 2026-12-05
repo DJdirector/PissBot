@@ -60,6 +60,7 @@ std::unique_ptr<Module> make_welcome_module();
 std::unique_ptr<Module> make_roles_module();
 std::unique_ptr<Module> make_casino_module();
 std::unique_ptr<Module> make_misc_module();
+std::unique_ptr<Module> make_sticky_module();
 
 // ---- Casino helpers used by /setup and the 5-minute timer
 // (modules/casino.cpp)
@@ -74,6 +75,14 @@ void casino_set_leaderboard_channel(Ctx &ctx, uint64_t guild_id,
 void casino_post_signup(Ctx &ctx, uint64_t guild_id, uint64_t channel_id);
 // Redraws the live casino leaderboard of every guild that has one.
 void casino_refresh_leaderboards(Ctx &ctx);
+
+// ---- Sticky messages (modules/sticky.cpp)
+
+// Counts a new message in a channel that has a sticky. Called for every guild
+// message (bots included, except this bot's own) so the sticky can be reposted.
+void sticky_note_message(Ctx &ctx, const dpp::message_create_t &event);
+// Reposts stickies that are due (runs on a timer).
+void sticky_tick(Ctx &ctx);
 
 // ---- Timeout role (modules/moderation.cpp): members who are timed out get the
 // role set with /timeoutrole, and lose it when the timeout ends.

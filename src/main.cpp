@@ -85,6 +85,7 @@ static const Feature kFeatures[] = {
     {"welcome", "Welcome and autorole", "/welcome"},
     {"roles", "Role menus", "/rolemenu"},
     {"misc", "Misc (pranks)", "/say, /bother, /unbother, /fakeban"},
+    {"sticky", "Sticky messages", "/sticky"},
 };
 
 static const Feature *find_feature(const std::string &key) {
@@ -687,6 +688,9 @@ int main() {
 
   // --- Message Listener: modules, custom commands, answers, chat XP ---
   bot.on_message_create([&ctx](const dpp::message_create_t &event) {
+    // Stickies count messages from other bots too (but never their own)
+    if (event.msg.guild_id != 0 && event.msg.author.id != ctx.bot.me.id)
+      sticky_note_message(ctx, event);
     if (event.msg.author.is_bot() || event.msg.guild_id == 0)
       return;
     Database &db = ctx.db;
@@ -1863,6 +1867,14 @@ int main() {
           casino_refresh_leaderboards(timer_ctx);
         },
         300);
+
+    // Repost stickies that are due
+    bot.start_timer(
+        [&bot, &db](dpp::timer handle) {
+          Ctx timer_ctx{bot, db};
+          sticky_tick(timer_ctx);
+        },
+        2);
 
     // Take the timeout role back from members whose timeout has ended
     bot.start_timer(
